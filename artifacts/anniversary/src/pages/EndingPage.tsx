@@ -15,12 +15,6 @@ export default function EndingPage() {
     setTimeout(() => setShowButton(true), 5000);
   }, []);
 
-  const handleReset = () => {
-    SoundManager.playClick();
-    localStorage.clear();
-    setLocation("/");
-  };
-
   const handleJourney = () => {
     SoundManager.playPulse();
     setTransitioning(true);
@@ -104,19 +98,6 @@ export default function EndingPage() {
             </Button>
           </motion.div>
 
-          <Button
-            onClick={() => { SoundManager.playClick(); setLocation("/memories"); }}
-            className="font-serif bg-[#ff6eb4]/20 hover:bg-[#ff6eb4]/40 border border-[#ff6eb4]/50 text-[#ff6eb4] hover:text-white transition-all shadow-[0_0_20px_rgba(255,110,180,0.2)] px-8 py-3 text-lg rounded-xl"
-          >
-            View My Memories
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={handleReset}
-            className="font-serif text-muted-foreground hover:text-primary transition-colors text-sm"
-          >
-            Reset Journey
-          </Button>
         </motion.div>
       </div>
 
