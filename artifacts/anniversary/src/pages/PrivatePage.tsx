@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-const QUESTIONS = [
+export const QUESTIONS = [
   "Something I do that makes you smile",
   "A habit of mine you secretly love",
   "A memory only we share",
@@ -18,6 +18,31 @@ const QUESTIONS = [
   "One word to describe me"
 ];
 
+export interface AnswerSet {
+  id: number;
+  date: string;
+  answers: { question: string; answer: string }[];
+}
+
+function loadSets(): AnswerSet[] {
+  try {
+    const raw = localStorage.getItem("anniversary_private_sets");
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function appendSet(set: AnswerSet) {
+  const existing = loadSets();
+  localStorage.setItem(
+    "anniversary_private_sets",
+    JSON.stringify([...existing, set])
+  );
+}
+
 export default function PrivatePage() {
   const [, setLocation] = useLocation();
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -26,36 +51,23 @@ export default function PrivatePage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     SoundManager.playSuccess();
+
+    const existingSets = loadSets();
+    const newSet: AnswerSet = {
+      id: existingSets.length + 1,
+      date: new Date().toISOString(),
+      answers: QUESTIONS.map((q, i) => ({
+        question: q,
+        answer: (answers[i] || "").trim(),
+      })),
+    };
+
+    appendSet(newSet);
     localStorage.setItem("anniversary_private_answers", JSON.stringify(answers));
     localStorage.setItem("anniversary_progress", "/ending");
 
-    // Mirror each filled answer into the shared loveMessages store with a timestamp
-    const now = new Date().toISOString();
-    const newEntries = QUESTIONS
-      .map((q, i) => ({ q, answer: (answers[i] || "").trim() }))
-      .filter(({ answer }) => answer.length > 0)
-      .map(({ q, answer }) => ({
-        message: `${q} — ${answer}`,
-        date: now,
-      }));
-
-    if (newEntries.length > 0) {
-      try {
-        const raw = localStorage.getItem("loveMessages");
-        const existing = raw ? JSON.parse(raw) : [];
-        const merged = Array.isArray(existing)
-          ? [...newEntries, ...existing]
-          : newEntries;
-        localStorage.setItem("loveMessages", JSON.stringify(merged));
-      } catch {
-        localStorage.setItem("loveMessages", JSON.stringify(newEntries));
-      }
-    }
-
     setSubmitted(true);
-    setTimeout(() => {
-      setLocation("/ending");
-    }, 3000);
+    setTimeout(() => setLocation("/ending"), 3000);
   };
 
   return (
@@ -71,7 +83,9 @@ export default function PrivatePage() {
               exit={{ opacity: 0, filter: "blur(10px)" }}
             >
               <div className="text-center space-y-2">
-                <h1 className="font-serif text-3xl md:text-5xl text-primary drop-shadow-md">Tell me 8 things about me…</h1>
+                <h1 className="font-serif text-3xl md:text-5xl text-primary drop-shadow-md">
+                  Tell me 8 things about me…
+                </h1>
                 <p className="font-script text-2xl text-primary/70">Only for my eyes 🤫</p>
               </div>
 
@@ -84,10 +98,14 @@ export default function PrivatePage() {
                     transition={{ delay: i * 0.1 }}
                   >
                     <Card className="glass-card p-4 flex flex-col gap-3">
-                      <label className="font-serif text-lg text-primary/90">{i + 1}. {q}</label>
+                      <label className="font-serif text-lg text-primary/90">
+                        {i + 1}. {q}
+                      </label>
                       <Input
                         value={answers[i] || ""}
-                        onChange={(e) => setAnswers(prev => ({ ...prev, [i]: e.target.value }))}
+                        onChange={(e) =>
+                          setAnswers((prev) => ({ ...prev, [i]: e.target.value }))
+                        }
                         className="bg-background/20 border-primary/20 focus-visible:ring-primary focus-visible:border-primary font-script text-xl"
                         placeholder="Type here..."
                         required
@@ -118,7 +136,10 @@ export default function PrivatePage() {
               >
                 ❤️
               </motion.div>
-              <h2 className="font-serif text-3xl md:text-4xl text-center text-primary" style={{ textShadow: "0 0 15px rgba(255,110,180,0.5)" }}>
+              <h2
+                className="font-serif text-3xl md:text-4xl text-center text-primary"
+                style={{ textShadow: "0 0 15px rgba(255,110,180,0.5)" }}
+              >
                 Saved… I'll keep this with me
               </h2>
             </motion.div>
