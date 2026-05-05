@@ -63,12 +63,40 @@ function loadSets(): AnswerSet[] {
   }
 }
 
+function saveSets(sets: AnswerSet[]) {
+  localStorage.setItem("anniversary_private_sets", JSON.stringify(sets));
+}
+
+/* ── Trash icon ── */
+function TrashIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
 /* ── One full Q&A card ── */
-function AnswerCard({ set, cardNum, delay }: { set: AnswerSet; cardNum: number; delay: number }) {
+function AnswerCard({
+  set, cardNum, delay, onDelete,
+}: {
+  set: AnswerSet; cardNum: number; delay: number; onDelete: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+
+  const handleDelete = () => {
+    SoundManager.playError();
+    onDelete();
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95, filter: "blur(6px)" }}
       transition={{ delay, duration: 0.6, ease: "easeOut" }}
       className="relative rounded-2xl overflow-hidden"
       style={{
@@ -77,48 +105,62 @@ function AnswerCard({ set, cardNum, delay }: { set: AnswerSet; cardNum: number; 
         boxShadow: "0 0 40px rgba(168,85,247,0.08), inset 0 0 40px rgba(0,0,0,0.3)",
       }}
     >
-      {/* Glow bar at top */}
-      <div
-        className="h-px w-full"
-        style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.6), rgba(255,110,180,0.4), transparent)" }}
-      />
+      {/* Top glow bar */}
+      <div className="h-px w-full" style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.6), rgba(255,110,180,0.4), transparent)" }} />
 
       {/* Card header */}
       <div className="flex items-center justify-between px-6 py-4">
         <div className="flex items-center gap-3">
-          <span
-            className="font-mono text-xs px-3 py-1 rounded-full"
-            style={{
-              background: "rgba(168,85,247,0.15)",
-              border: "1px solid rgba(168,85,247,0.35)",
-              color: "#c084fc",
-              letterSpacing: "0.08em",
-            }}
-          >
+          <span className="font-mono text-xs px-3 py-1 rounded-full" style={{ background: "rgba(168,85,247,0.15)", border: "1px solid rgba(168,85,247,0.35)", color: "#c084fc", letterSpacing: "0.08em" }}>
             Card {cardNum}
           </span>
-          <motion.span
-            animate={{ opacity: [0.4, 0.9, 0.4] }}
-            transition={{ repeat: Infinity, duration: 3, delay: delay }}
-            className="text-white/35 font-serif text-xs"
-          >
+          <motion.span animate={{ opacity: [0.4, 0.9, 0.4] }} transition={{ repeat: Infinity, duration: 3, delay }} className="text-white/35 font-serif text-xs">
             {formatDate(set.date)}
           </motion.span>
         </div>
-        <motion.div
-          animate={{ scale: [1, 1.2, 1] }}
-          transition={{ repeat: Infinity, duration: 2.5, delay: delay * 0.5 }}
-          className="text-lg"
-        >
-          💜
-        </motion.div>
+
+        {/* Delete control */}
+        <AnimatePresence mode="wait">
+          {!confirming ? (
+            <motion.button
+              key="trash"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setConfirming(true)}
+              className="text-white/20 hover:text-red-400 transition-colors p-1.5 rounded-lg hover:bg-red-500/10"
+              title="Delete card"
+            >
+              <TrashIcon />
+            </motion.button>
+          ) : (
+            <motion.div
+              key="confirm"
+              initial={{ opacity: 0, x: 8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+              className="flex items-center gap-2"
+            >
+              <span className="font-serif text-xs text-red-400/80">Delete?</span>
+              <button
+                onClick={handleDelete}
+                className="font-serif text-xs px-2.5 py-1 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/40 border border-red-500/30 transition-all"
+              >
+                Yes
+              </button>
+              <button
+                onClick={() => setConfirming(false)}
+                className="font-serif text-xs px-2.5 py-1 rounded-lg text-white/30 hover:text-white/60 transition-colors"
+              >
+                No
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Divider */}
-      <div
-        className="mx-6 h-px"
-        style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.2), transparent)" }}
-      />
+      <div className="mx-6 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.2), transparent)" }} />
 
       {/* Q&A list */}
       <div className="flex flex-col gap-0 px-6 py-5">
@@ -130,10 +172,7 @@ function AnswerCard({ set, cardNum, delay }: { set: AnswerSet; cardNum: number; 
               transition={{ delay: delay + i * 0.06, duration: 0.4 }}
               className="flex flex-col gap-1 py-3"
             >
-              <span
-                className="font-serif text-xs uppercase tracking-widest"
-                style={{ color: "rgba(192,132,252,0.65)" }}
-              >
+              <span className="font-serif text-xs uppercase tracking-widest" style={{ color: "rgba(192,132,252,0.65)" }}>
                 {a.question}
               </span>
               <span className="font-script text-xl text-white/90 leading-snug pl-1">
@@ -141,24 +180,82 @@ function AnswerCard({ set, cardNum, delay }: { set: AnswerSet; cardNum: number; 
               </span>
             </motion.div>
             {i < set.answers.length - 1 && (
-              <div
-                className="h-px"
-                style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.1), transparent)" }}
-              />
+              <div className="h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.1), transparent)" }} />
             )}
           </div>
         ))}
       </div>
 
-      {/* Glow bar at bottom */}
-      <div
-        className="h-px w-full"
-        style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.3), rgba(168,85,247,0.5), transparent)" }}
-      />
+      {/* Bottom glow bar */}
+      <div className="h-px w-full" style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.3), rgba(168,85,247,0.5), transparent)" }} />
     </motion.div>
   );
 }
 
+/* ── Personal memory card ── */
+function MemoryCard({ msg, onDelete }: { msg: SavedMessage; onDelete: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95, filter: "blur(6px)" }}
+      transition={{ duration: 0.5 }}
+      className="rounded-2xl border border-[#ff6eb4]/20 bg-black/50 backdrop-blur-xl p-5 flex flex-col gap-2"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-script text-2xl md:text-3xl text-white leading-relaxed flex-1">
+          {msg.message}
+        </p>
+        <AnimatePresence mode="wait">
+          {!confirming ? (
+            <motion.button
+              key="trash"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setConfirming(true)}
+              className="text-white/15 hover:text-red-400 transition-colors p-1.5 rounded-lg hover:bg-red-500/10 mt-1 shrink-0"
+              title="Delete memory"
+            >
+              <TrashIcon />
+            </motion.button>
+          ) : (
+            <motion.div
+              key="confirm"
+              initial={{ opacity: 0, x: 8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+              className="flex items-center gap-1.5 shrink-0 mt-1"
+            >
+              <span className="font-serif text-xs text-red-400/80">Delete?</span>
+              <button
+                onClick={() => { SoundManager.playError(); onDelete(); }}
+                className="font-serif text-xs px-2 py-0.5 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/40 border border-red-500/30 transition-all"
+              >
+                Yes
+              </button>
+              <button
+                onClick={() => setConfirming(false)}
+                className="font-serif text-xs px-2 py-0.5 rounded-lg text-white/30 hover:text-white/60 transition-colors"
+              >
+                No
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <div className="h-px flex-1 rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.22), transparent)" }} />
+        <span className="text-[#ff6eb4]/40 font-serif text-xs shrink-0 tracking-wide">{formatDate(msg.date)}</span>
+      </div>
+    </motion.div>
+  );
+}
+
+/* ── Main page ── */
 export default function MemoriesPage() {
   const [, setLocation] = useLocation();
   const [password, setPassword] = useState("");
@@ -201,6 +298,18 @@ export default function MemoriesPage() {
     setAdding(false);
   };
 
+  const handleDeleteSet = (id: number) => {
+    const updated = sets.filter((s) => s.id !== id);
+    setSets(updated);
+    saveSets(updated);
+  };
+
+  const handleDeleteMessage = (index: number) => {
+    const updated = messages.filter((_, i) => i !== index);
+    setMessages(updated);
+    saveMessages(updated);
+  };
+
   const sortedSets = [...sets].reverse();
 
   return (
@@ -223,11 +332,7 @@ export default function MemoriesPage() {
                 transition={{ duration: 0.55 }}
                 className="glass-card rounded-2xl border border-[#ff6eb4]/30 bg-black/60 backdrop-blur-xl p-8 flex flex-col gap-6 shadow-[0_0_40px_rgba(255,110,180,0.15)]"
               >
-                <motion.div
-                  animate={{ scale: [1, 1.15, 1] }}
-                  transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
-                  className="text-6xl text-center"
-                >
+                <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }} className="text-6xl text-center">
                   🔐
                 </motion.div>
                 <div className="text-center space-y-1">
@@ -247,27 +352,16 @@ export default function MemoriesPage() {
                   />
                   <AnimatePresence>
                     {error && (
-                      <motion.p
-                        initial={{ opacity: 0, y: -6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        className="text-red-400 text-center text-sm font-serif"
-                      >
+                      <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-red-400 text-center text-sm font-serif">
                         Wrong password, try again
                       </motion.p>
                     )}
                   </AnimatePresence>
-                  <Button
-                    type="submit"
-                    className="h-14 bg-[#ff6eb4] hover:bg-[#ff6eb4]/80 text-black font-bold text-lg rounded-xl shadow-[0_0_20px_rgba(255,110,180,0.4)] transition-all"
-                  >
+                  <Button type="submit" className="h-14 bg-[#ff6eb4] hover:bg-[#ff6eb4]/80 text-black font-bold text-lg rounded-xl shadow-[0_0_20px_rgba(255,110,180,0.4)] transition-all">
                     Unlock Memories ❤️
                   </Button>
                 </form>
-                <button
-                  onClick={() => setLocation("/")}
-                  className="text-white/30 hover:text-white/60 text-xs text-center font-serif transition-colors"
-                >
+                <button onClick={() => setLocation("/")} className="text-white/30 hover:text-white/60 text-xs text-center font-serif transition-colors">
                   ← Go back
                 </button>
               </motion.div>
@@ -284,26 +378,15 @@ export default function MemoriesPage() {
               transition={{ duration: 0.9 }}
             >
               {/* Header */}
-              <motion.div
-                className="text-center space-y-2"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-              >
-                <motion.div
-                  className="text-5xl"
-                  animate={{ scale: [1, 1.2, 1] }}
-                  transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-                >
+              <motion.div className="text-center space-y-2" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+                <motion.div className="text-5xl" animate={{ scale: [1, 1.2, 1] }} transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}>
                   💌
                 </motion.div>
                 <h1 className="font-serif text-3xl md:text-4xl text-[#ff6eb4] drop-shadow-[0_0_20px_rgba(255,110,180,0.6)]">
                   My Memories ❤️
                 </h1>
                 <p className="text-white/40 font-serif text-sm">
-                  {sortedSets.length === 0
-                    ? "No answer cards yet"
-                    : `${sortedSets.length} answer ${sortedSets.length === 1 ? "card" : "cards"} saved`}
+                  {sortedSets.length === 0 ? "No answer cards yet" : `${sortedSets.length} answer ${sortedSets.length === 1 ? "card" : "cards"} saved`}
                 </p>
               </motion.div>
 
@@ -320,30 +403,25 @@ export default function MemoriesPage() {
                 </motion.div>
               ) : (
                 <div className="flex flex-col gap-6">
-                  {sortedSets.map((set, i) => (
-                    <AnswerCard
-                      key={set.id}
-                      set={set}
-                      cardNum={sortedSets.length - i}
-                      delay={0.3 + i * 0.15}
-                    />
-                  ))}
+                  <AnimatePresence>
+                    {sortedSets.map((set, i) => (
+                      <AnswerCard
+                        key={set.id}
+                        set={set}
+                        cardNum={sortedSets.length - i}
+                        delay={0.3 + i * 0.1}
+                        onDelete={() => handleDeleteSet(set.id)}
+                      />
+                    ))}
+                  </AnimatePresence>
                 </div>
               )}
 
-              {/* ── Divider ── */}
-              <div
-                className="h-px w-full"
-                style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.2), transparent)" }}
-              />
+              {/* Divider */}
+              <div className="h-px w-full" style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.2), transparent)" }} />
 
               {/* ── Personal Memories ── */}
-              <motion.div
-                className="flex flex-col gap-4"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.5 }}
-              >
+              <motion.div className="flex flex-col gap-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
                 <div className="flex items-center gap-3">
                   <span className="text-[#ff6eb4]">💗</span>
                   <h2 className="font-serif text-base text-[#ff6eb4]/70 tracking-wide">Personal Memories</h2>
@@ -396,22 +474,15 @@ export default function MemoriesPage() {
                 )}
 
                 <div className="flex flex-col gap-3 pb-4">
-                  {messages.map((msg, i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, y: 16 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.2 + i * 0.08, duration: 0.5 }}
-                      whileHover={{ scale: 1.01, boxShadow: "0 0 24px rgba(255,110,180,0.18)" }}
-                      className="rounded-2xl border border-[#ff6eb4]/20 bg-black/50 backdrop-blur-xl p-5 flex flex-col gap-2 cursor-default transition-shadow"
-                    >
-                      <p className="font-script text-2xl md:text-3xl text-white leading-relaxed">{msg.message}</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <div className="h-px flex-1 rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.22), transparent)" }} />
-                        <span className="text-[#ff6eb4]/40 font-serif text-xs shrink-0 tracking-wide">{formatDate(msg.date)}</span>
-                      </div>
-                    </motion.div>
-                  ))}
+                  <AnimatePresence>
+                    {messages.map((msg, i) => (
+                      <MemoryCard
+                        key={`${msg.date}-${i}`}
+                        msg={msg}
+                        onDelete={() => handleDeleteMessage(i)}
+                      />
+                    ))}
+                  </AnimatePresence>
                 </div>
               </motion.div>
 
