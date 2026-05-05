@@ -1,5 +1,5 @@
 import { useLocation } from "wouter";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import { SoundManager } from "@/components/SoundManager";
 export default function EndingPage() {
   const [, setLocation] = useLocation();
   const [showButton, setShowButton] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
 
   useEffect(() => {
     SoundManager.playSuccess();
@@ -18,6 +19,12 @@ export default function EndingPage() {
     SoundManager.playClick();
     localStorage.clear();
     setLocation("/");
+  };
+
+  const handleJourney = () => {
+    SoundManager.playPulse();
+    setTransitioning(true);
+    setTimeout(() => setLocation("/journey"), 1400);
   };
 
   return (
@@ -80,12 +87,23 @@ export default function EndingPage() {
           animate={{ opacity: showButton ? 1 : 0 }}
           transition={{ duration: 1 }}
         >
-          <Button
-            onClick={() => { SoundManager.playClick(); setLocation("/journey"); }}
-            className="font-serif bg-[#ff6eb4] hover:bg-[#ff6eb4]/80 text-black font-bold px-8 py-3 text-lg rounded-xl shadow-[0_0_30px_rgba(255,110,180,0.5)] transition-all"
+          <motion.div
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.97 }}
           >
-            Our Love Story ❤️
-          </Button>
+            <Button
+              onClick={handleJourney}
+              className="font-serif bg-[#ff6eb4] hover:bg-[#ff6eb4]/80 text-black font-bold px-10 py-4 text-xl rounded-2xl shadow-[0_0_40px_rgba(255,110,180,0.6)] transition-all relative overflow-hidden group"
+            >
+              <motion.div
+                className="absolute inset-0 bg-white/20"
+                animate={{ x: ["-100%", "100%"] }}
+                transition={{ duration: 2.5, repeat: Infinity, ease: "linear" }}
+              />
+              <span className="relative z-10">View Our Journey ❤️</span>
+            </Button>
+          </motion.div>
+
           <Button
             onClick={() => { SoundManager.playClick(); setLocation("/memories"); }}
             className="font-serif bg-[#ff6eb4]/20 hover:bg-[#ff6eb4]/40 border border-[#ff6eb4]/50 text-[#ff6eb4] hover:text-white transition-all shadow-[0_0_20px_rgba(255,110,180,0.2)] px-8 py-3 text-lg rounded-xl"
@@ -101,6 +119,37 @@ export default function EndingPage() {
           </Button>
         </motion.div>
       </div>
+
+      {/* Cinematic transition overlay */}
+      <AnimatePresence>
+        {transitioning && (
+          <motion.div
+            className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1.2, ease: "easeInOut" }}
+            style={{ background: "radial-gradient(ellipse at center, #2a0035 0%, #000000 100%)" }}
+          >
+            <motion.div
+              className="flex flex-col items-center gap-4"
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.3, duration: 0.8, ease: "easeOut" }}
+            >
+              <motion.div
+                className="text-6xl"
+                animate={{ scale: [1, 1.3, 1], rotate: [0, 10, -10, 0] }}
+                transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
+              >
+                ❤️
+              </motion.div>
+              <p className="font-serif text-2xl text-primary/80 italic">
+                Our story begins…
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </AnimatedBackground>
   );
 }
