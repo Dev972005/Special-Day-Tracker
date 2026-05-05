@@ -53,27 +53,13 @@ export default function MazePage() {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [sparkles, setSparkles] = useState<{id: number, x: number, y: number, dx: number, dy: number}[]>([]);
 
-  const [visited, setVisited] = useState<number[]>(() => {
-    const s = localStorage.getItem("anniversary_maze_visited");
-    return s ? JSON.parse(s) : [];
-  });
+  const [visited, setVisited] = useState<number[]>([]);
 
   const [endReached, setEndReached] = useState(false);
   const endReachedRef = useRef(false);
   const completionFiredRef = useRef(false);
 
-  const tilePosRef = useRef(() => {
-    const s = localStorage.getItem("anniversary_maze_pos");
-    if (s) {
-      try {
-        const parsed = JSON.parse(s);
-        if (parsed.col !== undefined && parsed.row !== undefined) {
-          return { col: parsed.col, row: parsed.row };
-        }
-      } catch (e) {}
-    }
-    return { col: START.col, row: START.row };
-  });
+  const tilePosRef = useRef(() => ({ col: START.col, row: START.row }));
 
   const [currentPos, setCurrentPos] = useState(tilePosRef.current);
 
