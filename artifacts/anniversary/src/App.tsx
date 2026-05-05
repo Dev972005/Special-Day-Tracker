@@ -12,6 +12,7 @@ import DiaryPage from "@/pages/DiaryPage";
 import PrivatePage from "@/pages/PrivatePage";
 import EndingPage from "@/pages/EndingPage";
 import MemoriesPage from "@/pages/MemoriesPage";
+import JourneyPage from "@/pages/JourneyPage";
 
 const queryClient = new QueryClient();
 
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/private" component={PrivatePage} />
       <Route path="/ending" component={EndingPage} />
       <Route path="/memories" component={MemoriesPage} />
+      <Route path="/journey" component={JourneyPage} />
       <Route component={NotFound} />
     </Switch>
   );

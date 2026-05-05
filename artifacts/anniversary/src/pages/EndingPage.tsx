@@ -81,6 +81,12 @@ export default function EndingPage() {
           transition={{ duration: 1 }}
         >
           <Button
+            onClick={() => { SoundManager.playClick(); setLocation("/journey"); }}
+            className="font-serif bg-[#ff6eb4] hover:bg-[#ff6eb4]/80 text-black font-bold px-8 py-3 text-lg rounded-xl shadow-[0_0_30px_rgba(255,110,180,0.5)] transition-all"
+          >
+            Our Love Story ❤️
+          </Button>
+          <Button
             onClick={() => { SoundManager.playClick(); setLocation("/memories"); }}
             className="font-serif bg-[#ff6eb4]/20 hover:bg-[#ff6eb4]/40 border border-[#ff6eb4]/50 text-[#ff6eb4] hover:text-white transition-all shadow-[0_0_20px_rgba(255,110,180,0.2)] px-8 py-3 text-lg rounded-xl"
           >
