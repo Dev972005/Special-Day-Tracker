@@ -13,6 +13,12 @@ interface SavedMessage {
   date: string;
 }
 
+interface AnswerSet {
+  id: number;
+  date: string;
+  answers: { question: string; answer: string }[];
+}
+
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleString("en-IN", {
@@ -46,6 +52,113 @@ function saveMessages(msgs: SavedMessage[]) {
   localStorage.setItem("loveMessages", JSON.stringify(msgs));
 }
 
+function loadSets(): AnswerSet[] {
+  try {
+    const raw = localStorage.getItem("anniversary_private_sets");
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/* ── One full Q&A card ── */
+function AnswerCard({ set, cardNum, delay }: { set: AnswerSet; cardNum: number; delay: number }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.6, ease: "easeOut" }}
+      className="relative rounded-2xl overflow-hidden"
+      style={{
+        background: "linear-gradient(135deg, rgba(15,0,30,0.95) 0%, rgba(30,0,50,0.9) 100%)",
+        border: "1px solid rgba(168,85,247,0.25)",
+        boxShadow: "0 0 40px rgba(168,85,247,0.08), inset 0 0 40px rgba(0,0,0,0.3)",
+      }}
+    >
+      {/* Glow bar at top */}
+      <div
+        className="h-px w-full"
+        style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.6), rgba(255,110,180,0.4), transparent)" }}
+      />
+
+      {/* Card header */}
+      <div className="flex items-center justify-between px-6 py-4">
+        <div className="flex items-center gap-3">
+          <span
+            className="font-mono text-xs px-3 py-1 rounded-full"
+            style={{
+              background: "rgba(168,85,247,0.15)",
+              border: "1px solid rgba(168,85,247,0.35)",
+              color: "#c084fc",
+              letterSpacing: "0.08em",
+            }}
+          >
+            Card {cardNum}
+          </span>
+          <motion.span
+            animate={{ opacity: [0.4, 0.9, 0.4] }}
+            transition={{ repeat: Infinity, duration: 3, delay: delay }}
+            className="text-white/35 font-serif text-xs"
+          >
+            {formatDate(set.date)}
+          </motion.span>
+        </div>
+        <motion.div
+          animate={{ scale: [1, 1.2, 1] }}
+          transition={{ repeat: Infinity, duration: 2.5, delay: delay * 0.5 }}
+          className="text-lg"
+        >
+          💜
+        </motion.div>
+      </div>
+
+      {/* Divider */}
+      <div
+        className="mx-6 h-px"
+        style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.2), transparent)" }}
+      />
+
+      {/* Q&A list */}
+      <div className="flex flex-col gap-0 px-6 py-5">
+        {set.answers.map((a, i) => (
+          <div key={i}>
+            <motion.div
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: delay + i * 0.06, duration: 0.4 }}
+              className="flex flex-col gap-1 py-3"
+            >
+              <span
+                className="font-serif text-xs uppercase tracking-widest"
+                style={{ color: "rgba(192,132,252,0.65)" }}
+              >
+                {a.question}
+              </span>
+              <span className="font-script text-xl text-white/90 leading-snug pl-1">
+                {a.answer || <em className="text-white/25 not-italic text-base font-serif">—</em>}
+              </span>
+            </motion.div>
+            {i < set.answers.length - 1 && (
+              <div
+                className="h-px"
+                style={{ background: "linear-gradient(90deg, transparent, rgba(168,85,247,0.1), transparent)" }}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Glow bar at bottom */}
+      <div
+        className="h-px w-full"
+        style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.3), rgba(168,85,247,0.5), transparent)" }}
+      />
+    </motion.div>
+  );
+}
+
 export default function MemoriesPage() {
   const [, setLocation] = useLocation();
   const [password, setPassword] = useState("");
@@ -53,6 +166,7 @@ export default function MemoriesPage() {
   const [error, setError] = useState(false);
   const [shaking, setShaking] = useState(false);
   const [messages, setMessages] = useState<SavedMessage[]>([]);
+  const [sets, setSets] = useState<AnswerSet[]>([]);
   const [newMemory, setNewMemory] = useState("");
   const [adding, setAdding] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,6 +177,7 @@ export default function MemoriesPage() {
       SoundManager.playSuccess();
       setError(false);
       setMessages(loadMessages());
+      setSets(loadSets());
       setUnlocked(true);
     } else {
       SoundManager.playError();
@@ -85,6 +200,8 @@ export default function MemoriesPage() {
     setNewMemory("");
     setAdding(false);
   };
+
+  const sortedSets = [...sets].reverse();
 
   return (
     <AnimatedBackground showHearts={unlocked} count={20}>
@@ -113,12 +230,10 @@ export default function MemoriesPage() {
                 >
                   🔐
                 </motion.div>
-
                 <div className="text-center space-y-1">
                   <h1 className="font-serif text-2xl md:text-3xl text-[#ff6eb4]">My Memories</h1>
                   <p className="text-white/50 text-sm font-serif">Enter the password to unlock</p>
                 </div>
-
                 <form onSubmit={handleUnlock} className="flex flex-col gap-4">
                   <input type="text" name="username" autoComplete="username" value="memories" readOnly className="hidden" />
                   <Input
@@ -149,7 +264,6 @@ export default function MemoriesPage() {
                     Unlock Memories ❤️
                   </Button>
                 </form>
-
                 <button
                   onClick={() => setLocation("/")}
                   className="text-white/30 hover:text-white/60 text-xs text-center font-serif transition-colors"
@@ -161,10 +275,10 @@ export default function MemoriesPage() {
 
           ) : (
 
-            /* ── Memories vault ── */
+            /* ── Vault ── */
             <motion.div
               key="vault"
-              className="w-full max-w-2xl flex flex-col gap-6 py-8"
+              className="w-full max-w-2xl flex flex-col gap-8 py-8"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.9 }}
@@ -186,27 +300,62 @@ export default function MemoriesPage() {
                 <h1 className="font-serif text-3xl md:text-4xl text-[#ff6eb4] drop-shadow-[0_0_20px_rgba(255,110,180,0.6)]">
                   My Memories ❤️
                 </h1>
-                <p className="text-white/50 font-serif text-sm">
-                  {messages.length === 0
-                    ? "No memories saved yet…"
-                    : `${messages.length} saved ${messages.length === 1 ? "memory" : "memories"}`}
+                <p className="text-white/40 font-serif text-sm">
+                  {sortedSets.length === 0
+                    ? "No answer cards yet"
+                    : `${sortedSets.length} answer ${sortedSets.length === 1 ? "card" : "cards"} saved`}
                 </p>
               </motion.div>
 
-              {/* Add memory button / form */}
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+              {/* ── Answer Set Cards ── */}
+              {sortedSets.length === 0 ? (
+                <motion.div
+                  className="text-center text-white/20 font-serif text-sm py-10 rounded-2xl"
+                  style={{ border: "1px dashed rgba(168,85,247,0.15)" }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.5 }}
+                >
+                  Cards will appear here after she completes the private page 💜
+                </motion.div>
+              ) : (
+                <div className="flex flex-col gap-6">
+                  {sortedSets.map((set, i) => (
+                    <AnswerCard
+                      key={set.id}
+                      set={set}
+                      cardNum={sortedSets.length - i}
+                      delay={0.3 + i * 0.15}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* ── Divider ── */}
+              <div
+                className="h-px w-full"
+                style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.2), transparent)" }}
+              />
+
+              {/* ── Personal Memories ── */}
+              <motion.div
+                className="flex flex-col gap-4"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.5 }}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-[#ff6eb4]">💗</span>
+                  <h2 className="font-serif text-base text-[#ff6eb4]/70 tracking-wide">Personal Memories</h2>
+                  <div className="flex-1 h-px" style={{ background: "linear-gradient(90deg, rgba(255,110,180,0.25), transparent)" }} />
+                </div>
+
                 <AnimatePresence mode="wait">
                   {!adding ? (
-                    <motion.div
-                      key="add-btn"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="flex justify-center"
-                    >
+                    <motion.div key="add-btn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex justify-center">
                       <Button
                         onClick={() => { setAdding(true); setTimeout(() => inputRef.current?.focus(), 100); }}
-                        className="font-serif bg-[#ff6eb4]/10 hover:bg-[#ff6eb4]/30 border border-[#ff6eb4]/40 text-[#ff6eb4] hover:text-white rounded-xl px-6 py-3 text-sm transition-all"
+                        className="font-serif bg-[#ff6eb4]/10 hover:bg-[#ff6eb4]/25 border border-[#ff6eb4]/35 text-[#ff6eb4] hover:text-white rounded-xl px-6 py-3 text-sm transition-all"
                       >
                         + Add a Memory
                       </Button>
@@ -229,72 +378,44 @@ export default function MemoriesPage() {
                         className="bg-black/40 border-[#ff6eb4]/30 text-white font-script text-xl h-12 focus:ring-[#ff6eb4] focus:border-[#ff6eb4]"
                       />
                       <div className="flex gap-2">
-                        <Button
-                          type="submit"
-                          disabled={!newMemory.trim()}
-                          className="flex-1 bg-[#ff6eb4] hover:bg-[#ff6eb4]/80 text-black font-bold rounded-xl transition-all"
-                        >
+                        <Button type="submit" disabled={!newMemory.trim()} className="flex-1 bg-[#ff6eb4] hover:bg-[#ff6eb4]/80 text-black font-bold rounded-xl transition-all">
                           Save ❤️
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => { setAdding(false); setNewMemory(""); }}
-                          className="text-white/40 hover:text-white/70 rounded-xl"
-                        >
+                        <Button type="button" variant="ghost" onClick={() => { setAdding(false); setNewMemory(""); }} className="text-white/40 hover:text-white/70 rounded-xl">
                           Cancel
                         </Button>
                       </div>
                     </motion.form>
                   )}
                 </AnimatePresence>
+
+                {messages.length === 0 && (
+                  <p className="text-center text-white/20 font-serif text-sm py-4">
+                    Nothing saved yet… add your first memory above 🌸
+                  </p>
+                )}
+
+                <div className="flex flex-col gap-3 pb-4">
+                  {messages.map((msg, i) => (
+                    <motion.div
+                      key={i}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.2 + i * 0.08, duration: 0.5 }}
+                      whileHover={{ scale: 1.01, boxShadow: "0 0 24px rgba(255,110,180,0.18)" }}
+                      className="rounded-2xl border border-[#ff6eb4]/20 bg-black/50 backdrop-blur-xl p-5 flex flex-col gap-2 cursor-default transition-shadow"
+                    >
+                      <p className="font-script text-2xl md:text-3xl text-white leading-relaxed">{msg.message}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <div className="h-px flex-1 rounded-full" style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.22), transparent)" }} />
+                        <span className="text-[#ff6eb4]/40 font-serif text-xs shrink-0 tracking-wide">{formatDate(msg.date)}</span>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
               </motion.div>
 
-              {/* Empty state */}
-              {messages.length === 0 && (
-                <motion.div
-                  className="text-center text-white/25 font-serif text-sm py-12"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.6 }}
-                >
-                  Nothing saved yet… add your first memory above 🌸
-                </motion.div>
-              )}
-
-              {/* Memory cards */}
-              <div className="flex flex-col gap-4 pb-4">
-                {messages.map((msg, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.2 + i * 0.08, duration: 0.5 }}
-                    whileHover={{ scale: 1.01, boxShadow: "0 0 24px rgba(255,110,180,0.2)" }}
-                    className="rounded-2xl border border-[#ff6eb4]/20 bg-black/50 backdrop-blur-xl p-5 flex flex-col gap-2 cursor-default transition-shadow"
-                  >
-                    <p className="font-script text-2xl md:text-3xl text-white leading-relaxed">
-                      {msg.message}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <div
-                        className="h-px flex-1 rounded-full"
-                        style={{ background: "linear-gradient(90deg, transparent, rgba(255,110,180,0.25), transparent)" }}
-                      />
-                      <span className="text-[#ff6eb4]/45 font-serif text-xs shrink-0 tracking-wide">
-                        {formatDate(msg.date)}
-                      </span>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-
-              <motion.div
-                className="flex justify-center pb-4"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.7 }}
-              >
+              <motion.div className="flex justify-center pb-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>
                 <button
                   onClick={() => { SoundManager.playClick(); setLocation("/"); }}
                   className="text-white/30 hover:text-white/60 text-sm font-serif transition-colors"
