@@ -28,8 +28,31 @@ export default function PrivatePage() {
     SoundManager.playSuccess();
     localStorage.setItem("anniversary_private_answers", JSON.stringify(answers));
     localStorage.setItem("anniversary_progress", "/ending");
-    setSubmitted(true);
 
+    // Mirror each filled answer into the shared loveMessages store with a timestamp
+    const now = new Date().toISOString();
+    const newEntries = QUESTIONS
+      .map((q, i) => ({ q, answer: (answers[i] || "").trim() }))
+      .filter(({ answer }) => answer.length > 0)
+      .map(({ q, answer }) => ({
+        message: `${q} — ${answer}`,
+        date: now,
+      }));
+
+    if (newEntries.length > 0) {
+      try {
+        const raw = localStorage.getItem("loveMessages");
+        const existing = raw ? JSON.parse(raw) : [];
+        const merged = Array.isArray(existing)
+          ? [...newEntries, ...existing]
+          : newEntries;
+        localStorage.setItem("loveMessages", JSON.stringify(merged));
+      } catch {
+        localStorage.setItem("loveMessages", JSON.stringify(newEntries));
+      }
+    }
+
+    setSubmitted(true);
     setTimeout(() => {
       setLocation("/ending");
     }, 3000);
