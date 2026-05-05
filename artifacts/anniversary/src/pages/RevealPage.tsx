@@ -32,7 +32,7 @@ export default function RevealPage() {
   }, []);
 
   useEffect(() => {
-    const startDate = new Date("2017-01-01T00:00:00");
+    const startDate = new Date("2018-05-13T00:00:00");
 
     const updateTimer = () => {
       const now = new Date();
