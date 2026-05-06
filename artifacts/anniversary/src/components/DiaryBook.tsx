@@ -308,20 +308,19 @@ export default function DiaryBook({ spreads, onComplete, completeLabel = "Close 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, width: "100%" }}>
 
-      {/* ── Book wrapper ── */}
-      <div style={{ position: "relative", width: "100%" }}>
+      {/* ── Book wrapper — sized to the book itself, not full width ── */}
+      <div style={{ position: "relative", display: "inline-flex", alignSelf: "center" }}>
         {/* Drop shadow */}
-        <div style={{ position: "absolute", bottom: -16, left: "10%", right: "10%", height: 24,
-          background: "rgba(0,0,0,0.55)", borderRadius: "50%", filter: "blur(16px)" }} />
+        <div style={{ position: "absolute", bottom: -16, left: "6%", right: "6%", height: 22,
+          background: "rgba(0,0,0,0.55)", borderRadius: "50%", filter: "blur(14px)", zIndex: 0 }} />
 
-        {/* Outer book casing */}
+        {/* Outer book casing — wraps tightly around the flipbook */}
         <div style={{
-          background: "#140906",
+          position: "relative", zIndex: 1,
           boxShadow: "0 24px 64px rgba(0,0,0,0.78), inset 0 0 0 1.5px rgba(255,255,255,0.04)",
           borderRadius: 3,
           overflow: "hidden",
           display: "flex",
-          justifyContent: "center",
         }}>
           <HTMLFlipBook
             ref={bookRef}
