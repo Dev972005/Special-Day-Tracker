@@ -14,18 +14,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
-  const [hasProgress, setHasProgress] = useState(false);
-  const [savedRoute, setSavedRoute] = useState("");
 
   const cardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const progress = localStorage.getItem("anniversary_progress");
-    if (progress && progress !== "/") {
-      setHasProgress(true);
-      setSavedRoute(progress);
-    }
-  }, []);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,14 +38,6 @@ export default function LoginPage() {
       }
       setTimeout(() => setError(false), 2000);
     }
-  };
-
-  const handleContinue = () => {
-    SoundManager.playClick();
-    setIsLeaving(true);
-    setTimeout(() => {
-      setLocation(savedRoute);
-    }, 1500);
   };
 
   return (
@@ -126,22 +108,6 @@ export default function LoginPage() {
                 </Button>
               </form>
 
-              {hasProgress && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 1 }}
-                  className="w-full"
-                >
-                  <Button
-                    variant="ghost"
-                    onClick={handleContinue}
-                    className="w-full font-serif text-primary/70 hover:text-primary text-sm"
-                  >
-                    Continue where you left off →
-                  </Button>
-                </motion.div>
-              )}
             </Card>
           </motion.div>
         )}

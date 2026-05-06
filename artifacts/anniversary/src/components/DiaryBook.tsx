@@ -20,14 +20,11 @@ const HAND = "'Patrick Hand', 'Caveat', cursive";
 const INK  = "#2c2018";
 const PAPER_L = "#f5f0e6";
 const PAPER_R = "#f8f4eb";
-const LINE_COLOR = "rgba(150,130,100,0.22)";
-const LINE_H = 28; // px between ruled lines
+const LINE_H = 28; // line height for spacing
 
-/* ─── Ruled-paper background (CSS) ─── */
+/* ─── Plain paper background (no ruled lines) ─── */
 const ruledBg = (base: string) => ({
   background: base,
-  backgroundImage: `repeating-linear-gradient(transparent, transparent ${LINE_H - 1}px, ${LINE_COLOR} ${LINE_H - 1}px, ${LINE_COLOR} ${LINE_H}px)`,
-  backgroundPosition: "0 52px",
 });
 
 /* ─── Washi tape strip ─── */
@@ -54,32 +51,33 @@ function Photo({ gradient, floatSide = "left" }: { gradient: string; floatSide?:
     <div
       style={{
         float: floatSide,
-        marginRight: floatSide === "left" ? 12 : 0,
-        marginLeft: floatSide === "right" ? 12 : 0,
-        marginBottom: 10,
+        marginRight: floatSide === "left" ? 14 : 0,
+        marginLeft: floatSide === "right" ? 14 : 0,
+        marginTop: 18,
+        marginBottom: 12,
         position: "relative",
-        width: 122,
+        width: 148,
         flexShrink: 0,
       }}
     >
       {/* Tape top-left */}
-      <Tape style={{ top: -8, left: 8, transform: "rotate(-8deg)" }} />
+      <Tape style={{ top: -9, left: 10, transform: "rotate(-8deg)" }} />
       {/* Tape top-right */}
-      <Tape style={{ top: -8, right: 6, transform: "rotate(6deg)" }} />
+      <Tape style={{ top: -9, right: 8, transform: "rotate(6deg)" }} />
 
       {/* Polaroid frame */}
       <div
         style={{
           background: "#fff",
-          padding: "4px 4px 14px",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.18)",
-          marginTop: 6,
+          padding: "5px 5px 18px",
+          boxShadow: "0 3px 12px rgba(0,0,0,0.2)",
+          marginTop: 8,
         }}
       >
         <div
           style={{
-            width: 114,
-            height: 108,
+            width: 138,
+            height: 132,
             background: gradient,
           }}
         />
