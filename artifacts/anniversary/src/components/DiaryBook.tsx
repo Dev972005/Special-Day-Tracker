@@ -57,35 +57,72 @@ function Photo({ gradient }: { gradient: string }) {
 }
 
 /* ─── Left page ─── */
+const leftContainerVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
+  exit: { opacity: 0, transition: { duration: 0.18 } },
+};
+const leftItemVariants = {
+  hidden: { opacity: 0, y: 14 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.42, ease: [0.25, 0.1, 0.25, 1] as const } },
+  exit: { opacity: 0, y: -8, transition: { duration: 0.15 } },
+};
+
 function LeftPage({ spread }: { spread: DiarySpread }) {
   return (
     <AnimatePresence mode="wait">
       <motion.div
         key={spread.date}
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        transition={{ duration: 0.3 }}
+        variants={leftContainerVariants}
+        initial="hidden"
+        animate="visible"
+        exit="exit"
         className="relative flex-1 overflow-hidden"
         style={{ background: PAPER_L, minHeight: "100%", fontFamily: HAND, color: INK }}
       >
         {/* Binding shadow */}
         <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 18,
           background: "linear-gradient(to right,rgba(0,0,0,0.13),transparent)", zIndex: 2, pointerEvents: "none" }} />
-        {/* Red margin */}
+        {/* Red margin line */}
         <div style={{ position: "absolute", left: 36, top: 0, bottom: 0, width: 1,
           background: "rgba(200,80,80,0.28)", zIndex: 2, pointerEvents: "none" }} />
         {/* Margin hearts */}
-        {[130, 160, 190, 220].map((t) => (
+        {[150, 182, 214, 246].map((t) => (
           <span key={t} style={{ position: "absolute", left: 13, top: t,
             fontSize: 10, color: "rgba(180,60,80,0.42)", zIndex: 3, pointerEvents: "none" }}>♡</span>
         ))}
 
-        <div style={{ padding: "20px 18px 28px 46px", fontSize: "0.93rem", lineHeight: "1.72" }}>
-          <div style={{ float: "right", fontSize: "0.88rem", color: INK, marginBottom: 4, marginLeft: 6 }}>
-            {spread.date}&nbsp;♡
-          </div>
-          <Photo gradient={spread.photoGradient} />
-          <p style={{ margin: 0, textAlign: "justify" }}>{spread.leftText}</p>
-          <div style={{ clear: "both" }} />
+        <div style={{ padding: "18px 18px 28px 46px" }}>
+          {/* Chapter name header */}
+          <motion.div variants={leftItemVariants} style={{ textAlign: "center", marginBottom: 10 }}>
+            <div style={{
+              fontSize: "0.66rem", letterSpacing: "0.22em", textTransform: "uppercase",
+              color: "rgba(180,60,80,0.52)", marginBottom: 3,
+            }}>Chapter</div>
+            <div style={{
+              fontFamily: "'Dancing Script', cursive",
+              fontSize: "1.55rem", fontWeight: 700,
+              color: "#6b2737",
+              lineHeight: 1.15,
+              textShadow: "0 1px 0 rgba(255,255,255,0.6)",
+            }}>{spread.date}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center", marginTop: 5 }}>
+              <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.22)" }} />
+              <span style={{ fontSize: 10, color: "rgba(180,60,80,0.5)" }}>♡</span>
+              <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.22)" }} />
+            </div>
+          </motion.div>
+
+          {/* Polaroid photo */}
+          <motion.div variants={leftItemVariants}>
+            <Photo gradient={spread.photoGradient} />
+          </motion.div>
+
+          {/* Body text */}
+          <motion.p variants={leftItemVariants}
+            style={{ margin: 0, fontSize: "0.91rem", lineHeight: "1.74", textAlign: "justify", clear: "both" }}>
+            {spread.leftText}
+          </motion.p>
         </div>
 
         <div style={{ position: "absolute", bottom: 14, left: 0, right: 0,
@@ -95,37 +132,72 @@ function LeftPage({ spread }: { spread: DiarySpread }) {
   );
 }
 
+/* ─── Right page animation variants ─── */
+const rightContainerVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.11, delayChildren: 0.12 } },
+};
+const rightItemVariants = {
+  hidden: { opacity: 0, y: 16 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.44, ease: [0.25, 0.1, 0.25, 1] as const } },
+};
+
 /* ─── Static right page content ─── */
 function RightContent({ spread, pageNum, total }: { spread: DiarySpread; pageNum: number; total: number }) {
   return (
-    <div style={{ position: "absolute", inset: 0, background: PAPER_R,
-      fontFamily: HAND, color: INK, display: "flex", flexDirection: "column" }}>
-      {/* Fold shadow */}
-      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 22,
-        background: "linear-gradient(to right,rgba(0,0,0,0.09),transparent)", zIndex: 2, pointerEvents: "none" }} />
-      {/* Right edge */}
-      <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 14,
-        background: "linear-gradient(to left,rgba(0,0,0,0.07),transparent)", zIndex: 2, pointerEvents: "none" }} />
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={spread.date + "-right"}
+        variants={rightContainerVariants}
+        initial="hidden"
+        animate="visible"
+        exit={{ opacity: 0, transition: { duration: 0.15 } }}
+        style={{ position: "absolute", inset: 0, background: PAPER_R,
+          fontFamily: HAND, color: INK, display: "flex", flexDirection: "column" }}
+      >
+        {/* Fold shadow */}
+        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 22,
+          background: "linear-gradient(to right,rgba(0,0,0,0.09),transparent)", zIndex: 2, pointerEvents: "none" }} />
+        {/* Right edge */}
+        <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 14,
+          background: "linear-gradient(to left,rgba(0,0,0,0.07),transparent)", zIndex: 2, pointerEvents: "none" }} />
 
-      <div style={{ padding: "22px 22px 36px 18px", fontSize: "0.93rem", lineHeight: "1.72",
-        flex: 1, display: "flex", flexDirection: "column" }}>
-        {spread.rightParagraphs.map((para, i) => (
-          <div key={i}>
-            {i > 0 && <div style={{ height: "1.35em" }} />}
-            <p style={{ margin: 0, textAlign: "justify" }}>{para}</p>
-          </div>
-        ))}
-        <div style={{ flex: 1 }} />
-        <div style={{ textAlign: "center", fontSize: "1.08rem", color: "rgba(180,60,80,0.55)", paddingBottom: 4 }}>
-          — ♡ —
+        <div style={{ padding: "22px 22px 36px 22px", fontSize: "0.91rem", lineHeight: "1.74",
+          flex: 1, display: "flex", flexDirection: "column" }}>
+
+          {/* Decorative top rule */}
+          <motion.div variants={rightItemVariants}
+            style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 16 }}>
+            <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.2)" }} />
+            <span style={{ fontSize: 11, color: "rgba(180,60,80,0.45)", fontFamily: "'Dancing Script', cursive" }}>
+              continued…
+            </span>
+            <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.2)" }} />
+          </motion.div>
+
+          {/* Paragraphs — each one animates in */}
+          {spread.rightParagraphs.map((para, i) => (
+            <motion.div key={i} variants={rightItemVariants}>
+              {i > 0 && <div style={{ height: "1.2em" }} />}
+              <p style={{ margin: 0, textAlign: "justify" }}>{para}</p>
+            </motion.div>
+          ))}
+
+          <div style={{ flex: 1 }} />
+
+          {/* Closing flourish */}
+          <motion.div variants={rightItemVariants}
+            style={{ textAlign: "center", fontSize: "1.08rem", color: "rgba(180,60,80,0.55)", paddingBottom: 4 }}>
+            — ♡ —
+          </motion.div>
         </div>
-      </div>
 
-      <div style={{ position: "absolute", bottom: 9, right: 16,
-        fontSize: "0.72rem", fontFamily: HAND, color: "rgba(120,100,80,0.48)" }}>
-        {pageNum} / {total}
-      </div>
-    </div>
+        <div style={{ position: "absolute", bottom: 9, right: 16,
+          fontSize: "0.72rem", fontFamily: HAND, color: "rgba(120,100,80,0.48)" }}>
+          {pageNum} / {total}
+        </div>
+      </motion.div>
+    </AnimatePresence>
   );
 }
 
