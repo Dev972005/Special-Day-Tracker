@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
 
 /* ─── Public types ─── */
@@ -129,96 +129,368 @@ function RightContent({ spread, pageNum, total }: { spread: DiarySpread; pageNum
   );
 }
 
-/* ─── Right page with dual-face 3-D flip ─── */
+/* ─── Canvas page-curl renderer (Publuu algorithm) ─── */
+// Renders the turning page as a quadrilateral with curl shadow onto a canvas overlay.
+// The underlying RightContent divs are used as the source of truth for what's shown;
+// the canvas sits on top only during the flip and draws the lifting paper effect.
+
+function easeInOut(t: number) {
+  return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+}
+
+interface CurlCanvasProps {
+  progress: number;   // 0 → 1 (forward flip)
+  dir: number;        // +1 forward, -1 backward
+  w: number;
+  h: number;
+  paperColor: string;
+  backColor: string;
+}
+
+function CurlCanvas({ progress, dir, w, h, paperColor, backColor }: CurlCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // p: 0=page fully on-screen, 1=page fully turned
+    const p = easeInOut(Math.min(1, Math.max(0, progress)));
+
+    // For forward flip: page peels from right edge toward left spine
+    // For backward flip: page peels from left spine toward right edge
+    const foldX = dir > 0
+      ? w * (1 - p)          // fold line travels left as p→1
+      : w * p;               // fold line travels right as p→1
+
+    // Corner of the curl (bottom corner of the fold)
+    const curlBottomY = h * (0.85 + 0.15 * p);
+
+    // Four corners of the visible (unturned) page trapezoid
+    // As the page turns, the right side compresses toward foldX
+    const tl = { x: 0,     y: 0 };
+    const tr = { x: dir > 0 ? Math.max(foldX, 0) : Math.min(foldX, w), y: 0 };
+    const br = { x: dir > 0 ? Math.max(foldX * 0.92, 0) : Math.min(foldX * 1.04, w), y: h };
+    const bl = { x: 0,     y: h };
+
+    // Draw visible page under the curl
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(tl.x, tl.y);
+    ctx.lineTo(tr.x, tr.y);
+    ctx.lineTo(br.x, br.y);
+    ctx.lineTo(bl.x, bl.y);
+    ctx.closePath();
+    ctx.fillStyle = paperColor;
+    ctx.fill();
+
+    // Shadow on the page surface near fold (the shadow cast by the lifting page)
+    const shadowWidth = Math.min(40, w * 0.12);
+    const grad = ctx.createLinearGradient(
+      dir > 0 ? foldX : foldX,
+      0,
+      dir > 0 ? foldX - shadowWidth : foldX + shadowWidth,
+      0
+    );
+    grad.addColorStop(0, "rgba(0,0,0,0.22)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    // Draw curling page flap (the part lifting off)
+    // It's a quadrilateral that narrows as p→1 (page edge-on)
+    const flapWidth = (dir > 0 ? w - foldX : foldX) * Math.cos(p * Math.PI * 0.5);
+    if (flapWidth > 0.5) {
+      const ftl = dir > 0
+        ? { x: foldX,            y: 0 }
+        : { x: foldX,            y: 0 };
+      const ftr = dir > 0
+        ? { x: foldX + flapWidth, y: 0 }
+        : { x: foldX - flapWidth, y: 0 };
+      const fbr = dir > 0
+        ? { x: foldX + flapWidth * 0.88, y: curlBottomY }
+        : { x: foldX - flapWidth * 0.88, y: curlBottomY };
+      const fbl = dir > 0
+        ? { x: foldX,            y: h }
+        : { x: foldX,            y: h };
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(ftl.x, ftl.y);
+      ctx.lineTo(ftr.x, ftr.y);
+      ctx.lineTo(fbr.x, fbr.y);
+      ctx.lineTo(fbl.x, fbl.y);
+      ctx.closePath();
+
+      // Back face colour — slightly darker than front (paper seen from behind)
+      ctx.fillStyle = backColor;
+      ctx.fill();
+
+      // Curl gradient: darker near fold (concave shadow), lighter at outer edge
+      const curlGrad = ctx.createLinearGradient(ftl.x, 0, ftr.x, 0);
+      if (dir > 0) {
+        curlGrad.addColorStop(0, "rgba(0,0,0,0.28)");
+        curlGrad.addColorStop(0.25, "rgba(0,0,0,0.06)");
+        curlGrad.addColorStop(1, "rgba(255,255,255,0.08)");
+      } else {
+        curlGrad.addColorStop(0, "rgba(255,255,255,0.08)");
+        curlGrad.addColorStop(0.75, "rgba(0,0,0,0.06)");
+        curlGrad.addColorStop(1, "rgba(0,0,0,0.28)");
+      }
+      ctx.fillStyle = curlGrad;
+      ctx.fill();
+
+      // Edge highlight (thin bright line at the fold crease)
+      ctx.beginPath();
+      ctx.moveTo(ftl.x, ftl.y);
+      ctx.lineTo(fbl.x, fbl.y);
+      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Bottom curl — the curl "peels" more at the corner, less at top
+    // Draw a small triangular shadow under the lifted corner
+    if (p > 0.05 && p < 0.98) {
+      const shadowSize = Math.min(48, w * 0.14) * Math.sin(p * Math.PI);
+      const cx = dir > 0 ? foldX : foldX;
+      const cy = curlBottomY;
+      ctx.save();
+      const radGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, shadowSize);
+      radGrad.addColorStop(0, "rgba(0,0,0,0.32)");
+      radGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = radGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, shadowSize, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+  }, [progress, dir, w, h, paperColor, backColor]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={w}
+      height={h}
+      style={{ position: "absolute", inset: 0, zIndex: 20, pointerEvents: "none" }}
+    />
+  );
+}
+
+/* ─── Animated flip driver ─── */
+interface FlipDriverProps {
+  isFlipping: boolean;
+  dir: number;
+  duration: number;
+  children: (progress: number) => React.ReactNode;
+}
+
+function FlipDriver({ isFlipping, dir, duration, children }: FlipDriverProps) {
+  const [progress, setProgress] = useState(0);
+  const rafRef = useRef<number | null>(null);
+  const startRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isFlipping) {
+      setProgress(0);
+      return;
+    }
+    startRef.current = null;
+    const tick = (now: number) => {
+      if (startRef.current === null) startRef.current = now;
+      const elapsed = now - startRef.current;
+      const p = Math.min(1, elapsed / duration);
+      setProgress(p);
+      if (p < 1) rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
+  }, [isFlipping, duration]);
+
+  return <>{children(progress)}</>;
+}
+
+/* ─── Right page with Publuu-style canvas curl ─── */
 interface RightPageProps {
   spreads: DiarySpread[];
   currentIdx: number;
   pendingIdx: number;
   isFlipping: boolean;
-  flipDir: number;           // +1 forward, -1 backward
+  flipDir: number;
 }
 
-function RightPage({ spreads, currentIdx, pendingIdx, isFlipping, flipDir }: RightPageProps) {
-  const origin = flipDir > 0 ? "left center" : "right center";
-  const exitAngle  = flipDir > 0 ? -90 : 90;
-  const enterStart = flipDir > 0 ?  90 : -90;
+function RightPage({ spreads, currentIdx, pendingIdx, isFlipping, flipDir, onFlipNext, onFlipPrev }: RightPageProps & { onFlipNext: () => void; onFlipPrev: () => void }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [dims, setDims] = useState({ w: 340, h: 510 });
+  const [hoverCorner, setHoverCorner] = useState<"br" | "bl" | null>(null);
+  // Drag-to-flip state
+  const dragRef = useRef<{ startX: number; triggered: boolean } | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      setDims({ w: el.offsetWidth, h: el.offsetHeight });
+    });
+    ro.observe(el);
+    setDims({ w: el.offsetWidth, h: el.offsetHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  // Corner ear size during hover
+  const earSize = 44;
+  const hoverEarSize = 62;
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isFlipping) return;
+    const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const w = rect.width;
+    const h = rect.height;
+    const zone = 60;
+    if (x > w - zone && y > h - zone) setHoverCorner("br");
+    else if (x < zone && y > h - zone) setHoverCorner("bl");
+    else setHoverCorner(null);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isFlipping) return;
+    dragRef.current = { startX: e.clientX, triggered: false };
+  };
+
+  const handleMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragRef.current || isFlipping) { dragRef.current = null; return; }
+    const dx = e.clientX - dragRef.current.startX;
+    if (!dragRef.current.triggered) {
+      // Was it a corner click?
+      if (hoverCorner === "br") onFlipNext();
+      else if (hoverCorner === "bl") onFlipPrev();
+      else if (Math.abs(dx) > 40) {
+        if (dx < 0) onFlipNext();
+        else onFlipPrev();
+      }
+    }
+    dragRef.current = null;
+  };
+
+  // Touch swipe
+  const touchRef = useRef<{ startX: number } | null>(null);
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchRef.current = { startX: e.touches[0].clientX };
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchRef.current || isFlipping) return;
+    const dx = e.changedTouches[0].clientX - touchRef.current.startX;
+    if (Math.abs(dx) > 40) {
+      if (dx < 0) onFlipNext();
+      else onFlipPrev();
+    }
+    touchRef.current = null;
+  };
+
+  // Which ear(s) to show
+  const showBR = !isFlipping && currentIdx < spreads.length - 1;
+  const showBL = !isFlipping && currentIdx > 0;
 
   return (
-    <div className="flex-1 relative" style={{ minHeight: "100%" }}>
+    <div
+      ref={containerRef}
+      className="flex-1 relative"
+      style={{ minHeight: "100%", cursor: hoverCorner ? "pointer" : "default", userSelect: "none" }}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={() => setHoverCorner(null)}
+      onMouseDown={handleMouseDown}
+      onMouseUp={handleMouseUp}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Destination page always underneath */}
+      <RightContent
+        spread={spreads[isFlipping ? pendingIdx : currentIdx]}
+        pageNum={isFlipping ? pendingIdx + 1 : currentIdx + 1}
+        total={spreads.length}
+      />
 
-      {/* ── Idle: just show current page ── */}
-      {!isFlipping && (
-        <RightContent
-          spread={spreads[currentIdx]}
-          pageNum={currentIdx + 1}
-          total={spreads.length}
-        />
-      )}
-
-      {/* ── Flipping: two-face paper turn ── */}
+      {/* When flipping: current page on top + canvas curl */}
       {isFlipping && (
         <>
-          {/* Under-layer — destination page (always visible "under" the flip) */}
-          <RightContent
-            spread={spreads[pendingIdx]}
-            pageNum={pendingIdx + 1}
-            total={spreads.length}
-          />
-
-          {/* FRONT face: current page rotating away (0 → exitAngle) */}
-          <motion.div
-            style={{
-              position: "absolute", inset: 0,
-              transformOrigin: origin,
-              transformStyle: "preserve-3d",
-              backfaceVisibility: "hidden",
-              zIndex: 10,
-            }}
-            initial={{ rotateY: 0 }}
-            animate={{ rotateY: exitAngle }}
-            transition={{ duration: HALF_MS / 1000, ease: [0.55, 0.05, 0.70, 0.20] }}
-          >
-            <RightContent spread={spreads[currentIdx]} pageNum={currentIdx + 1} total={spreads.length} />
-            {/* Curl shadow builds as page lifts */}
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 0.35 }}
-              transition={{ duration: HALF_MS / 1000 }}
-              style={{
-                position: "absolute", inset: 0, pointerEvents: "none",
-                background: flipDir > 0
-                  ? "linear-gradient(to left, rgba(0,0,0,0.35) 0%, transparent 60%)"
-                  : "linear-gradient(to right, rgba(0,0,0,0.35) 0%, transparent 60%)",
-              }}
+          <div style={{ position: "absolute", inset: 0, zIndex: 10 }}>
+            <RightContent
+              spread={spreads[currentIdx]}
+              pageNum={currentIdx + 1}
+              total={spreads.length}
             />
-          </motion.div>
-
-          {/* BACK face: new page rotating into view (enterStart → 0) */}
-          <motion.div
-            style={{
-              position: "absolute", inset: 0,
-              transformOrigin: origin,
-              transformStyle: "preserve-3d",
-              backfaceVisibility: "hidden",
-              zIndex: 10,
-            }}
-            initial={{ rotateY: enterStart }}
-            animate={{ rotateY: 0 }}
-            transition={{ duration: HALF_MS / 1000, ease: [0.22, 1.00, 0.36, 1.00], delay: HALF_MS / 1000 }}
-          >
-            <RightContent spread={spreads[pendingIdx]} pageNum={pendingIdx + 1} total={spreads.length} />
-            {/* Shadow fades as page settles */}
-            <motion.div
-              initial={{ opacity: 0.28 }} animate={{ opacity: 0 }}
-              transition={{ duration: HALF_MS / 1000, delay: HALF_MS / 1000 }}
-              style={{
-                position: "absolute", inset: 0, pointerEvents: "none",
-                background: flipDir > 0
-                  ? "linear-gradient(to right, rgba(0,0,0,0.3) 0%, transparent 50%)"
-                  : "linear-gradient(to left, rgba(0,0,0,0.3) 0%, transparent 50%)",
-              }}
-            />
-          </motion.div>
+          </div>
+          <FlipDriver isFlipping={isFlipping} dir={flipDir} duration={TOTAL_MS}>
+            {(progress) => (
+              <CurlCanvas
+                progress={progress}
+                dir={flipDir}
+                w={dims.w}
+                h={dims.h}
+                paperColor={PAPER_R}
+                backColor="#ede8da"
+              />
+            )}
+          </FlipDriver>
         </>
+      )}
+
+      {/* Bottom-right corner ear (next page) */}
+      {showBR && (
+        <svg
+          style={{
+            position: "absolute", bottom: 0, right: 0, zIndex: 30,
+            pointerEvents: "none",
+            transition: "all 0.18s ease",
+            filter: "drop-shadow(-2px -2px 5px rgba(0,0,0,0.28))",
+          }}
+          width={hoverCorner === "br" ? hoverEarSize : earSize}
+          height={hoverCorner === "br" ? hoverEarSize : earSize}
+          viewBox="0 0 64 64"
+        >
+          <defs>
+            <linearGradient id="earGradBR" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ede8da" />
+              <stop offset="100%" stopColor="#d8d0bc" />
+            </linearGradient>
+          </defs>
+          <polygon points="64,64 0,64 64,0" fill="url(#earGradBR)" />
+          <polygon points="64,64 0,64 64,0" fill="rgba(0,0,0,0.06)" />
+        </svg>
+      )}
+
+      {/* Bottom-left corner ear (prev page) */}
+      {showBL && (
+        <svg
+          style={{
+            position: "absolute", bottom: 0, left: 0, zIndex: 30,
+            pointerEvents: "none",
+            transition: "all 0.18s ease",
+            filter: "drop-shadow(2px -2px 5px rgba(0,0,0,0.24))",
+          }}
+          width={hoverCorner === "bl" ? hoverEarSize : earSize}
+          height={hoverCorner === "bl" ? hoverEarSize : earSize}
+          viewBox="0 0 64 64"
+        >
+          <defs>
+            <linearGradient id="earGradBL" x1="100%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#ede8da" />
+              <stop offset="100%" stopColor="#d8d0bc" />
+            </linearGradient>
+          </defs>
+          <polygon points="0,64 64,64 0,0" fill="url(#earGradBL)" />
+          <polygon points="0,64 64,64 0,0" fill="rgba(0,0,0,0.06)" />
+        </svg>
       )}
     </div>
   );
@@ -490,6 +762,8 @@ export default function DiaryBook({ spreads, onComplete, completeLabel = "Close 
               pendingIdx={pendingIdx}
               isFlipping={isFlipping}
               flipDir={flipDir}
+              onFlipNext={() => go(1)}
+              onFlipPrev={() => go(-1)}
             />
           </div>
 
