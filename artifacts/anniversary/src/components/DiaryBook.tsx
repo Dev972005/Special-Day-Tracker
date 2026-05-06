@@ -57,26 +57,15 @@ function Photo({ gradient }: { gradient: string }) {
 }
 
 /* ─── Left page ─── */
-const leftContainerVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } },
-  exit: { opacity: 0, transition: { duration: 0.18 } },
-};
-const leftItemVariants = {
-  hidden: { opacity: 0, y: 14 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.42, ease: [0.25, 0.1, 0.25, 1] as const } },
-  exit: { opacity: 0, y: -8, transition: { duration: 0.15 } },
-};
-
 function LeftPage({ spread }: { spread: DiarySpread }) {
   return (
     <AnimatePresence mode="wait">
       <motion.div
         key={spread.date}
-        variants={leftContainerVariants}
-        initial="hidden"
-        animate="visible"
-        exit="exit"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -6 }}
+        transition={{ duration: 0.38, ease: [0.25, 0.1, 0.25, 1] }}
         className="relative flex-1 overflow-hidden"
         style={{ background: PAPER_L, minHeight: "100%", fontFamily: HAND, color: INK }}
       >
@@ -92,37 +81,35 @@ function LeftPage({ spread }: { spread: DiarySpread }) {
             fontSize: 10, color: "rgba(180,60,80,0.42)", zIndex: 3, pointerEvents: "none" }}>♡</span>
         ))}
 
-        <div style={{ padding: "18px 18px 28px 46px" }}>
-          {/* Chapter name header */}
-          <motion.div variants={leftItemVariants} style={{ textAlign: "center", marginBottom: 10 }}>
+        <div style={{ padding: "14px 16px 28px 46px", fontSize: "0.91rem", lineHeight: "1.74" }}>
+
+          {/* Photo floats LEFT — chapter name + text sit to its right */}
+          <Photo gradient={spread.photoGradient} />
+
+          {/* Chapter name: sits in the top-right space beside the photo */}
+          <div style={{ marginBottom: 6, marginTop: 4 }}>
             <div style={{
-              fontSize: "0.66rem", letterSpacing: "0.22em", textTransform: "uppercase",
-              color: "rgba(180,60,80,0.52)", marginBottom: 3,
-            }}>Chapter</div>
+              fontSize: "0.58rem", letterSpacing: "0.2em", textTransform: "uppercase",
+              color: "rgba(180,60,80,0.46)", marginBottom: 1,
+            }}>— Chapter —</div>
             <div style={{
               fontFamily: "'Dancing Script', cursive",
-              fontSize: "1.55rem", fontWeight: 700,
+              fontSize: "1.42rem", fontWeight: 700,
               color: "#6b2737",
-              lineHeight: 1.15,
-              textShadow: "0 1px 0 rgba(255,255,255,0.6)",
+              lineHeight: 1.1,
+              textShadow: "0 1px 0 rgba(255,255,255,0.5)",
             }}>{spread.date}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center", marginTop: 5 }}>
-              <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.22)" }} />
-              <span style={{ fontSize: 10, color: "rgba(180,60,80,0.5)" }}>♡</span>
-              <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.22)" }} />
+            <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 5 }}>
+              <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.2)" }} />
+              <span style={{ fontSize: 9, color: "rgba(180,60,80,0.4)" }}>♡</span>
+              <div style={{ flex: 1, height: 1, background: "rgba(180,60,80,0.2)" }} />
             </div>
-          </motion.div>
+          </div>
 
-          {/* Polaroid photo */}
-          <motion.div variants={leftItemVariants}>
-            <Photo gradient={spread.photoGradient} />
-          </motion.div>
+          {/* Body text flows continuously right after the chapter name, still beside the photo */}
+          <p style={{ margin: 0, textAlign: "justify" }}>{spread.leftText}</p>
 
-          {/* Body text */}
-          <motion.p variants={leftItemVariants}
-            style={{ margin: 0, fontSize: "0.91rem", lineHeight: "1.74", textAlign: "justify", clear: "both" }}>
-            {spread.leftText}
-          </motion.p>
+          <div style={{ clear: "both" }} />
         </div>
 
         <div style={{ position: "absolute", bottom: 14, left: 0, right: 0,
