@@ -48,7 +48,6 @@ export default defineConfig({
   ],
   optimizeDeps: {
     include: ["react-pageflip"],
-    force: true,
   },
   resolve: {
     alias: {

@@ -1,7 +1,32 @@
-import React, { forwardRef, useRef, useState } from "react";
+import React, { forwardRef, useRef, useState, useEffect } from "react";
 // @ts-ignore — react-pageflip has loose typings
 import HTMLFlipBook from "react-pageflip";
 import { motion, useAnimation } from "framer-motion";
+
+/* ─── Responsive hook ─── */
+function useBookSize() {
+  const [state, setState] = useState(() => {
+    const w = typeof window !== "undefined" ? window.innerWidth : 800;
+    const mobile = w < 640;
+    const pageW = mobile ? Math.min(w - 40, 300) : 320;
+    const pageH = Math.round(pageW * 1.47);
+    return { mobile, pageW, pageH };
+  });
+
+  useEffect(() => {
+    const handler = () => {
+      const w = window.innerWidth;
+      const mobile = w < 640;
+      const pageW = mobile ? Math.min(w - 40, 300) : 320;
+      const pageH = Math.round(pageW * 1.47);
+      setState({ mobile, pageW, pageH });
+    };
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+
+  return state;
+}
 
 /* ─── Public types ─── */
 export interface DiarySpread {
@@ -253,11 +278,16 @@ function Dots({ total, current, onJump }: { total: number; current: number; onJu
 export default function DiaryBook({ spreads, onComplete, completeLabel = "Close Diary 🔒" }: DiaryBookProps) {
   const bookRef = useRef<any>(null);
   const [pageIdx, setPageIdx] = useState(0);
+  const { mobile, pageW, pageH } = useBookSize();
 
-  // Page layout: 0=cover, 1..2N=spreads×2, 2N+1=back
+  // Page layout: 0=cover, 1..2N=spreads×2, 2N+1=back cover
   const totalPages = 1 + spreads.length * 2 + 1;
-  const isAtEnd = pageIdx >= totalPages - 2;
-  // Spread dot index: which spread is visible (0-based)
+
+  // Last spread's left page index
+  const lastSpreadStart = 1 + (spreads.length - 1) * 2;
+  const isAtEnd = pageIdx >= lastSpreadStart;
+
+  // Which spread dot to highlight (−1 = on cover)
   const spreadIdx = pageIdx <= 0 ? -1 : Math.floor((pageIdx - 1) / 2);
 
   const handleFlip = (e: any) => setPageIdx(e.data);
@@ -266,8 +296,7 @@ export default function DiaryBook({ spreads, onComplete, completeLabel = "Close 
   const flipPrev = () => bookRef.current?.pageFlip().flipPrev();
 
   const jumpToSpread = (i: number) => {
-    const targetPage = i * 2 + 1;
-    bookRef.current?.pageFlip().flip(targetPage, "top");
+    bookRef.current?.pageFlip().flip(i * 2 + 1, "top");
   };
 
   const btnBase: React.CSSProperties = {
@@ -282,7 +311,7 @@ export default function DiaryBook({ spreads, onComplete, completeLabel = "Close 
       {/* ── Book wrapper ── */}
       <div style={{ position: "relative", width: "100%" }}>
         {/* Drop shadow */}
-        <div style={{ position: "absolute", bottom: -16, left: "15%", right: "15%", height: 24,
+        <div style={{ position: "absolute", bottom: -16, left: "10%", right: "10%", height: 24,
           background: "rgba(0,0,0,0.55)", borderRadius: "50%", filter: "blur(16px)" }} />
 
         {/* Outer book casing */}
@@ -296,35 +325,35 @@ export default function DiaryBook({ spreads, onComplete, completeLabel = "Close 
         }}>
           <HTMLFlipBook
             ref={bookRef}
-            width={320}
-            height={470}
+            width={pageW}
+            height={pageH}
             size="fixed"
-            minWidth={200}
+            minWidth={180}
             maxWidth={500}
-            minHeight={300}
-            maxHeight={700}
+            minHeight={260}
+            maxHeight={740}
             showCover={true}
             drawShadow={true}
-            flippingTime={700}
-            usePortrait={false}
+            flippingTime={650}
+            usePortrait={mobile}
             startZIndex={0}
             autoSize={false}
             clickEventForward={true}
             useMouseEvents={true}
-            swipeDistance={30}
-            showPageCorners={true}
+            swipeDistance={20}
+            showPageCorners={!mobile}
             disableFlipByClick={false}
             mobileScrollSupport={false}
             onFlip={handleFlip}
             style={{ fontFamily: HAND }}
             className=""
             startPage={0}
-            maxShadowOpacity={0.5}
+            maxShadowOpacity={0.55}
           >
             {/* Cover */}
             <CoverPageComponent />
 
-            {/* 10 spreads × 2 pages */}
+            {/* Spreads: left + right per entry */}
             {spreads.flatMap((spread, i) => [
               <LeftEntryPage key={`l-${i}`} spread={spread} />,
               <RightEntryPage key={`r-${i}`} spread={spread} num={i + 1} total={spreads.length} />,
@@ -337,19 +366,14 @@ export default function DiaryBook({ spreads, onComplete, completeLabel = "Close 
       </div>
 
       {/* ── Navigation ── */}
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: mobile ? 10 : 14, flexWrap: "wrap", justifyContent: "center" }}>
         <motion.button onClick={flipPrev} disabled={pageIdx === 0}
           whileHover={{ scale: pageIdx > 0 ? 1.06 : 1 }} whileTap={{ scale: 0.93 }}
           style={{ ...btnBase, opacity: pageIdx === 0 ? 0.22 : 1, cursor: pageIdx === 0 ? "not-allowed" : "pointer" }}>
           ‹ Prev
         </motion.button>
 
-        {/* Dots — one per spread */}
-        <Dots
-          total={spreads.length}
-          current={spreadIdx}
-          onJump={jumpToSpread}
-        />
+        <Dots total={spreads.length} current={spreadIdx} onJump={jumpToSpread} />
 
         {isAtEnd ? (
           <motion.button onClick={onComplete}
@@ -369,8 +393,9 @@ export default function DiaryBook({ spreads, onComplete, completeLabel = "Close 
         )}
       </div>
 
-      <p style={{ fontFamily: HAND, fontSize: "0.72rem", color: "rgba(255,255,255,0.22)", margin: 0 }}>
-        click corners or drag to turn pages
+      {/* Contextual hint */}
+      <p style={{ fontFamily: HAND, fontSize: "0.72rem", color: "rgba(255,255,255,0.22)", margin: 0, textAlign: "center" }}>
+        {mobile ? "swipe left or right to turn pages" : "click corners or drag to turn pages"}
       </p>
     </div>
   );
